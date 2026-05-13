@@ -1,0 +1,61 @@
+version: "3.9"
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+      #mem_limit: 3G   # Physical RAM limit
+      #memswap_limit: 30G # Total RAM + Swap = 1G (implies 512M swap)
+    ports:
+      - "11434:11434"
+
+    volumes:
+      - ollama_data:/root/.ollama
+
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h
+
+    deploy:
+      resources:
+        limits:
+          memory: 7G
+            #memory_swap: 8G  # value = memory + actual_swap_memory
+        reservations:
+          memory: 5G
+            #memory_swap: 6G  # value = memory + actual_swap_memory
+        #memory_swappiness: 10  # Low swappiness for database performance
+          # NVIDIA GPU support
+    #     devices:
+    #       - driver: nvidia
+    #         count: all
+    #         capabilities: [gpu]
+
+    # Automatically pull model on startup
+    # qwen3.6:35b for general use
+    # qwen2.5-coder:7b for coding
+    # llama3.2:1b if nothing else works
+    entrypoint: >
+      /bin/bash -c "
+      ollama serve &
+      sleep 5 &&
+      ollama pull llama3.2:1b &&
+      wait
+      "
+      
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+
+    ports:
+      - "3000:8080"
+
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+
+    depends_on:
+      - ollama
+
+volumes:
+  ollama_data:
